@@ -6,8 +6,8 @@
 # patched.
 #
 #   docker buildx bake                     # build the default target
-#   docker buildx bake r4-6-1 --push       # build and push one target
-#   docker buildx bake --print r4-6-1      # show resolved args, no build
+#   docker buildx bake r4-6-2 --push       # build and push one target
+#   docker buildx bake --print r4-6-2      # show resolved args, no build
 #
 # build_image.sh reads the versions from here via `--print`, so this file is
 # authoritative. The ARG defaults in the Dockerfile exist only so a plain
@@ -35,6 +35,8 @@ target "_common" {
   platforms  = ["linux/amd64", "linux/arm64"]
   args = {
     NAMESPACE_FROM = NAMESPACE_FROM
+    # Air formatter release shared by every target (https://github.com/posit-dev/air/releases)
+    AIR_VERSION    = "0.13.0"
   }
 }
 
@@ -126,11 +128,9 @@ target "r4-6-1" {
     R_VERSION      = "4.6.1"
     QUARTO_VERSION = "1.10.18"
     INLA_VERSION   = "26.08.07"
-    # Current R version — resolved to the day the image is actually built,
-    # so this never needs manual bumping. Once 4.6.1 is superseded and this
-    # target is frozen for reproducibility, replace this with a fixed date
-    # (day before the successor's release), same as the other targets above.
-    CRAN_SNAPSHOT  = formatdate("YYYY-MM-DD", timestamp())
+    # Day before R 4.6.2 was released (2026-10-29, CRAN source tarball date),
+    # so the package set matches the era when 4.6.1 was current.
+    CRAN_SNAPSHOT  = "2026-10-28"
   }
   tags = [
     "${REGISTRY}/r_analysis-4_6_1:${BUILD_TAG}",
@@ -138,6 +138,24 @@ target "r4-6-1" {
   ]
 }
 
+target "r4-6-2" {
+  inherits = ["_common"]
+  args = {
+    R_VERSION      = "4.6.2"
+    QUARTO_VERSION = "1.10.18"
+    INLA_VERSION   = "26.08.07"
+    # Current R version — resolved to the day the image is actually built,
+    # so this never needs manual bumping. Once 4.6.2 is superseded and this
+    # target is frozen for reproducibility, replace this with a fixed date
+    # (day before the successor's release), same as the other targets above.
+    CRAN_SNAPSHOT  = formatdate("YYYY-MM-DD", timestamp())
+  }
+  tags = [
+    "${REGISTRY}/r_analysis-4_6_2:${BUILD_TAG}",
+    "${REGISTRY}/r_analysis-4_6_2:latest",
+  ]
+}
+
 group "default" {
-  targets = ["r4-6-1"]
+  targets = ["r4-6-2"]
 }

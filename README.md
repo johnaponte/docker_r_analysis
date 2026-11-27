@@ -30,14 +30,14 @@ The tag is automatically determined by reading the latest tag from Docker Hub an
 R/Quarto/INLA/CRAN-snapshot versions come from `docker-bake.hcl` (see [Versioning](#versioning)); `--namespacefrom` overrides the base image org and defaults to `jjserver`.
 
 ```bash
-./build_image.sh --rver r4-6-1 --namespaceto <your namespace>
-# with no --rver, the bake file's default target (currently r4-6-1) is used:
+./build_image.sh --rver r4-6-2 --namespaceto <your namespace>
+# with no --rver, the bake file's default target (currently r4-6-2) is used:
 ./build_image.sh --namespaceto <your namespace>
 ```
 
-`--rver` takes a `docker-bake.hcl` target name exactly as it appears in that file (e.g. `r4-6-1`, not `4.6.1`) — every pinned version (R/Quarto/INLA/CRAN snapshot) comes from that target, nothing else to pass.
+`--rver` takes a `docker-bake.hcl` target name exactly as it appears in that file (e.g. `r4-6-2`, not `4.6.1`) — every pinned version (R/Quarto/INLA/CRAN snapshot) comes from that target, nothing else to pass.
 
-This will create `<your namespace>/r_analysis-4_6_1:<next tag>` and also tag it as `latest`.
+This will create `<your namespace>/r_analysis-4_6_2:<next tag>` and also tag it as `latest`.
 
 When building the default target, `build_image.sh` checks that `docker-bake.hcl` and the Dockerfile's `ARG` defaults agree, and refuses to build if they've drifted (this check does not apply to non-default targets, since bake always overrides the Dockerfile's single set of defaults anyway).
 
@@ -55,7 +55,7 @@ docker buildx bake --print r4-6-0       # show a specific target
 
 To add a new R version, add a `target` block to `docker-bake.hcl` (INLA/Quarto versions should follow the matrix in `docker_verse_mod/docker-bake.hcl`); no Dockerfile edit is needed unless that target is promoted to `default`, in which case the Dockerfile's `ARG` defaults must be updated to match (`build_image.sh` will otherwise refuse to build the default target).
 
-A target's `CRAN_SNAPSHOT` should be a real P3M snapshot date, not left blank. The `default` group target (currently `r4-6-1`) resolves it to the actual build day automatically (`formatdate("YYYY-MM-DD", timestamp())` in `docker-bake.hcl`), so it never needs manual bumping while that R version is current. A superseded target should instead carry a fixed date — the day before its successor was released (see the dated comment on each target); once `r4-6-1` is superseded, replace its dynamic snapshot with a fixed one the same way. `scripts/set_cran_snapshot.sh` and `build_image.sh` both refuse to build a target whose `CRAN_SNAPSHOT` still carries a `TODO-VERIFY-*` placeholder.
+A target's `CRAN_SNAPSHOT` should be a real P3M snapshot date, not left blank. The `default` group target (currently `r4-6-2`) resolves it to the actual build day automatically (`formatdate("YYYY-MM-DD", timestamp())` in `docker-bake.hcl`), so it never needs manual bumping while that R version is current. A superseded target should instead carry a fixed date — the day before its successor was released (see the dated comment on each target); once `r4-6-2` is superseded, replace its dynamic snapshot with a fixed one the same way. `scripts/set_cran_snapshot.sh` and `build_image.sh` both refuse to build a target whose `CRAN_SNAPSHOT` still carries a `TODO-VERIFY-*` placeholder.
 
 `r4-3-3` is a special case: `jjserver/verse:4.3.3` was never published (the oldest published tag is `4.4.3`), so that target builds from `rocker/verse:4.3.3` instead (`NAMESPACE_FROM = "rocker"`, overriding the file's default) and is `linux/amd64` only, since `rocker/verse` publishes no arm64 image for it — every other target is `linux/amd64,linux/arm64`.
 
@@ -83,7 +83,7 @@ To use R from the container without installing it locally, add this function to 
 
 ```bash
 R() {
-  local image="${R_DOCKER_IMAGE:-jjserver/r_analysis-4_6_1:latest}"
+  local image="${R_DOCKER_IMAGE:-jjserver/r_analysis-4_6_2:latest}"
   docker run --rm -it \
     -v "$(pwd):/home/rstudio/project" \
     -w /home/rstudio/project \
@@ -101,7 +101,7 @@ The `docker-compose.yml` should be adapted to ensure the container name is uniqu
 does not conflict with other services. The volume path for projects should be set correctly.
 
 ```bash
-<path to script>/create_r_project.sh --container <your namespace>/r_analysis-4_6_1 --tag <tag>
+<path to script>/create_r_project.sh --container <your namespace>/r_analysis-4_6_2 --tag <tag>
 ```
 
 ### File structure
@@ -132,7 +132,7 @@ USER_PASSWORD=mysecretpass
 ```yaml
 services:
   rstudio:
-    image: <your namespace>/r_analysis-4_6_1:latest
+    image: <your namespace>/r_analysis-4_6_2:latest
     container_name: r_analysis_myproject
     ports:
       - "8787:8787"

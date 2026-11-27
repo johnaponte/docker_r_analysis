@@ -1,6 +1,6 @@
 # By JJAV 2025
 ARG NAMESPACE_FROM=jjserver
-ARG R_VERSION=4.6.1
+ARG R_VERSION=4.6.2
 FROM ${NAMESPACE_FROM}/verse:${R_VERSION}
 
 # Re-declare so values are available in RUN layers after the FROM.
@@ -12,19 +12,22 @@ ARG QUARTO_VERSION=1.10.18
 # INLA date-based version; pins the R package and the binary (they must match).
 # The R/Quarto/INLA matrix lives in docker_verse_mod/docker-bake.hcl.
 ARG INLA_VERSION=26.08.07
+# Air (Posit R formatter) release; see https://github.com/posit-dev/air/releases
+ARG AIR_VERSION=0.13.0
 # Dated Posit snapshot that freezes every R package version. Without it the
 # base image's .../noble/latest resolves packages to whatever is current on
 # build day, so the same commit produces a different environment each time.
 # This default is a static fallback for a plain `docker build`; building via
 # docker-bake.hcl resolves the current R version's target to the actual
 # build day instead (see docker-bake.hcl).
-ARG CRAN_SNAPSHOT=2026-09-19
+ARG CRAN_SNAPSHOT=2026-11-27
 
 ENV DEBIAN_FRONTEND=noninteractive \
     R_VERSION=${R_VERSION} \
     NAMESPACE_FROM=${NAMESPACE_FROM} \
     QUARTO_VERSION=${QUARTO_VERSION} \
     INLA_VERSION=${INLA_VERSION} \
+    AIR_VERSION=${AIR_VERSION} \
     CRAN_SNAPSHOT=${CRAN_SNAPSHOT} \
     CRAN=https://p3m.dev/cran/__linux__/noble/${CRAN_SNAPSHOT}
 
@@ -63,6 +66,17 @@ RUN apt-get update && \
     apt-get install -y gh --no-install-recommends && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 
+# Arial and other Microsoft core fonts (figure formats such as The Lancet's
+# require Arial). Needs multiverse and a non-interactive EULA acceptance;
+# the fonts are downloaded during the build.
+RUN add-apt-repository -y multiverse \
+ && echo "ttf-mscorefonts-installer msttcorefonts/accepted-mscorefonts-eula select true" | debconf-set-selections \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends ttf-mscorefonts-installer fontconfig \
+ && fc-cache -f \
+ && fc-list | grep -qi arial \
+ && rm -rf /var/lib/apt/lists/*
+
 # Remove rocker's dummy texlive-local equivs package so apt can manage texlive,
 # then install a full LaTeX base for Quarto (PDF, XeLaTeX, LuaLaTeX, bibliography)
 RUN dpkg -r texlive-local \
@@ -90,6 +104,10 @@ RUN bash /tmp/install_quarto.sh && rm /tmp/install_quarto.sh
 # R packages: pak + renv, repana, quarto, targets, tarchetypes, geo stack
 COPY scripts/install_r_packages.sh /tmp/install_r_packages.sh
 RUN bash /tmp/install_r_packages.sh && rm /tmp/install_r_packages.sh
+
+# Air formatter, pinned to AIR_VERSION, in /usr/local/bin
+COPY scripts/install_air.sh /tmp/install_air.sh
+RUN bash /tmp/install_air.sh && rm /tmp/install_air.sh
 
 # INLA R package + native binary (compiled from source on arm64, pre-built on amd64)
 COPY scripts/install_inla.sh /tmp/install_inla.sh
