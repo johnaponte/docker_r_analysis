@@ -14,6 +14,8 @@ This repository provides a Docker container for reproducible R analyses, based o
   - **[targets](https://docs.ropensci.org/targets/) + [tarchetypes](https://docs.ropensci.org/tarchetypes/)** for pipeline-based analysis
   - **[repana](https://cran.r-project.org/package=repana)** for reproducible analysis workflows
   - **Quarto CLI**, pinned to a specific release (not inherited from the base image, whose bundled version drifts on every rebuild), plus the **quarto** R package
+  - **[lintr](https://lintr.r-lib.org/)** and **[styler](https://styler.r-lib.org/)** (R linter and formatter) and **[Air](https://posit-dev.github.io/air/)** (Posit's fast R formatter, pinned, in `/usr/local/bin`)
+  - **Arial** and the other Microsoft core fonts (journal figure formats such as The Lancet's require Arial)
   - **Geo stack**: `terra`, `spdep`, `stars`, `raster`, `gstat`, `ncdf4` (`sf`/`sp` already ship with the base image)
   - **Full LaTeX base** (texlive-latex-base, texlive-latex-extra, texlive-fonts-extra, texlive-xetex, texlive-luatex, biber, and more) for Quarto PDF rendering
   - **Chromium** for headless browser support
@@ -27,7 +29,7 @@ This repository provides a Docker container for reproducible R analyses, based o
 ## Image Creation
 
 The tag is automatically determined by reading the latest tag from Docker Hub and incrementing it.
-R/Quarto/INLA/CRAN-snapshot versions come from `docker-bake.hcl` (see [Versioning](#versioning)); `--namespacefrom` overrides the base image org and defaults to `jjserver`.
+R/Quarto/INLA/Air/CRAN-snapshot versions come from `docker-bake.hcl` (see [Versioning](#versioning)); `--namespacefrom` overrides the base image org and defaults to `jjserver`.
 
 ```bash
 ./build_image.sh --rver r4-6-2 --namespaceto <your namespace>
@@ -35,7 +37,7 @@ R/Quarto/INLA/CRAN-snapshot versions come from `docker-bake.hcl` (see [Versionin
 ./build_image.sh --namespaceto <your namespace>
 ```
 
-`--rver` takes a `docker-bake.hcl` target name exactly as it appears in that file (e.g. `r4-6-2`, not `4.6.1`) — every pinned version (R/Quarto/INLA/CRAN snapshot) comes from that target, nothing else to pass.
+`--rver` takes a `docker-bake.hcl` target name exactly as it appears in that file (e.g. `r4-6-2`, not `4.6.2`) — every pinned version (R/Quarto/INLA/CRAN snapshot) comes from that target, nothing else to pass.
 
 This will create `<your namespace>/r_analysis-4_6_2:<next tag>` and also tag it as `latest`.
 
@@ -44,9 +46,15 @@ When building the default target, `build_image.sh` checks that `docker-bake.hcl`
 > **Note:** `rocker` does not produce ARM64 images. If you need ARM64 support, build your own
 > base image and pass it via `--namespacefrom`.
 
+### Downloading INLA before the build
+
+`build_image.sh` runs `scripts/fetch_inla.sh`, which downloads the pinned INLA source tarball into `.cache/inla/` (ignored by git) before `docker build` starts; the Dockerfile then installs INLA from that local copy. This is done outside the build because `inla.r-inla-download.org` sometimes answers automated downloads with an HTML bot-check page instead of the file, which fails the install inside the build.
+
+The script retries and only accepts a valid gzip file. If it still cannot download it, fetch `INLA_<version>.tar.gz` yourself from `https://inla.r-inla-download.org/R/testing/src/contrib/` (with a browser if needed; make sure it ends up as a `.tar.gz`, some browsers unpack it to `.tar`) and put it in `.cache/inla/` — the script will use it as is. The version is the target's `INLA_VERSION` in `docker-bake.hcl`.
+
 ## Versioning
 
-`docker-bake.hcl` is the single source of truth for R, Quarto, INLA, and CRAN-snapshot versions — one target per R version:
+`docker-bake.hcl` is the single source of truth for R, Quarto, INLA, Air, and CRAN-snapshot versions — one target per R version:
 
 ```bash
 docker buildx bake --print              # show the default target's resolved args
@@ -74,7 +82,9 @@ docker_r_analysis/
     ├── set_cran_snapshot.sh
     ├── install_quarto.sh
     ├── install_r_packages.sh
-    └── install_inla.sh
+    ├── fetch_inla.sh        # downloads the INLA tarball to .cache/inla/ before the build
+    ├── install_inla.sh
+    └── install_air.sh
 ```
 
 ## Running R from the Command Line
