@@ -4,7 +4,7 @@
 #          --namespaceto <TARGET_NAMESPACE> \
 #          [--namespacefrom <SOURCE_NAMESPACE>]
 #
-# --rver selects a docker-bake.hcl target directly by name (e.g. r4-6-1);
+# --rver selects a docker-bake.hcl target directly by name (e.g. r4-6-2);
 # every pinned version (R/Quarto/INLA/CRAN snapshot) comes from that target,
 # nothing is derived or guessed. With no --rver, the bake file's "default"
 # group target is used.
@@ -21,7 +21,7 @@ NAMESPACE_TO=""
 
 usage() {
   echo "Usage: $0 [--rver <BAKE_TARGET>] --namespaceto <TARGET_NAMESPACE> [--namespacefrom <SOURCE_NAMESPACE>]"
-  echo "  --rver:          docker-bake.hcl target to build (e.g. r4-6-1), as named in that file."
+  echo "  --rver:          docker-bake.hcl target to build (e.g. r4-6-2), as named in that file."
   echo "                   Defaults to the bake 'default' group target. R/Quarto/INLA/CRAN-snapshot"
   echo "                   versions all come from this target — nothing else to pass."
   echo "  --namespaceto:   Namespace used when tagging/pushing image (required)"
@@ -74,6 +74,7 @@ get_arg() { jq -r --arg t "$TARGET_KEY" --arg a "$1" '.target[$t].args[$a] // em
 R_VERSION=$(get_arg R_VERSION)
 QUARTO_VERSION=$(get_arg QUARTO_VERSION)
 INLA_VERSION=$(get_arg INLA_VERSION)
+AIR_VERSION=$(get_arg AIR_VERSION)
 CRAN_SNAPSHOT=$(get_arg CRAN_SNAPSHOT)
 NAMESPACE_FROM=$(get_arg NAMESPACE_FROM)
 [ -n "$NAMESPACE_FROM_OVERRIDE" ] && NAMESPACE_FROM="$NAMESPACE_FROM_OVERRIDE"
@@ -83,7 +84,7 @@ NAMESPACE_FROM=$(get_arg NAMESPACE_FROM)
 # platform list from bake instead of assuming both are always available.
 PLATFORMS=$(jq -r --arg t "$TARGET_KEY" '.target[$t].platforms // ["linux/amd64","linux/arm64"] | join(",")' <<<"$BAKE_JSON")
 
-for v in R_VERSION QUARTO_VERSION INLA_VERSION CRAN_SNAPSHOT NAMESPACE_FROM; do
+for v in R_VERSION QUARTO_VERSION INLA_VERSION AIR_VERSION CRAN_SNAPSHOT NAMESPACE_FROM; do
   if [ -z "${!v}" ]; then
     echo "ERROR: ${v} could not be resolved for target '${TARGET_KEY}'" >&2
     exit 1
@@ -104,7 +105,7 @@ fi
 # never matches a static Dockerfile ARG — that's expected, not drift.
 if [ "$TARGET_KEY" == "$DEFAULT_TARGET" ]; then
   DRIFT=""
-  for ARG_NAME in R_VERSION QUARTO_VERSION INLA_VERSION; do
+  for ARG_NAME in R_VERSION QUARTO_VERSION INLA_VERSION AIR_VERSION; do
     BAKE_VAL=$(get_arg "$ARG_NAME")
     DF_VAL=$(grep -m1 "^ARG ${ARG_NAME}=" Dockerfile | cut -d= -f2- || true)
     if [[ -n "$BAKE_VAL" && -n "$DF_VAL" && "$BAKE_VAL" != "$DF_VAL" ]]; then
@@ -123,7 +124,7 @@ fi
 R_VERSION_FORMATTED="${R_VERSION//./_}"
 REPO_NAME="r_analysis-${R_VERSION_FORMATTED}"
 
-echo "Building target '${TARGET_KEY}': R ${R_VERSION}, Quarto ${QUARTO_VERSION}, INLA ${INLA_VERSION}, CRAN snapshot ${CRAN_SNAPSHOT}, from ${NAMESPACE_FROM}/verse"
+echo "Building target '${TARGET_KEY}': R ${R_VERSION}, Quarto ${QUARTO_VERSION}, INLA ${INLA_VERSION}, Air ${AIR_VERSION}, CRAN snapshot ${CRAN_SNAPSHOT}, from ${NAMESPACE_FROM}/verse"
 
 # Read latest integer tag from Docker Hub and increment
 echo "Fetching latest tag for ${NAMESPACE_TO}/${REPO_NAME} from Docker Hub..."
@@ -141,6 +142,10 @@ else
   echo "Latest tag: ${LATEST_TAG} → new tag: ${NEW_TAG}"
 fi
 
+# Fetch INLA beforehand: the download server intermittently blocks downloads
+# made inside `docker build`, so the Dockerfile installs from this cached copy.
+"$(dirname "$0")/scripts/fetch_inla.sh" "${INLA_VERSION}"
+
 CREATED_DATE=$(date -u +'%Y-%m-%dT%H:%M:%SZ')
 
 # Ensure a multiarch builder is configured
@@ -157,11 +162,12 @@ docker buildx build \
   --build-arg NAMESPACE_FROM="${NAMESPACE_FROM}" \
   --build-arg QUARTO_VERSION="${QUARTO_VERSION}" \
   --build-arg INLA_VERSION="${INLA_VERSION}" \
+  --build-arg AIR_VERSION="${AIR_VERSION}" \
   --build-arg CRAN_SNAPSHOT="${CRAN_SNAPSHOT}" \
   --label org.opencontainers.image.title="R Analysis Container" \
   --label org.opencontainers.image.version="${NEW_TAG}" \
   --label org.opencontainers.image.created="${CREATED_DATE}" \
-  --label org.opencontainers.image.description="Docker image for reproducible R analysis with rocker/verse, Java, JAGS, renv, pak, Quarto ${QUARTO_VERSION}, R-INLA ${INLA_VERSION}, targets, tarchetypes, repana, geo packages (terra/spdep/stars/raster/gstat/ncdf4), chromium, and gh CLI. CRAN pinned to P3M snapshot ${CRAN_SNAPSHOT}." \
+  --label org.opencontainers.image.description="Docker image for reproducible R analysis with rocker/verse, Java, JAGS, renv, pak, Quarto ${QUARTO_VERSION}, R-INLA ${INLA_VERSION}, targets, tarchetypes, repana, geo packages (terra/spdep/stars/raster/gstat/ncdf4), lintr, styler, Air ${AIR_VERSION}, Arial fonts, chromium, and gh CLI. CRAN pinned to P3M snapshot ${CRAN_SNAPSHOT}." \
   --label org.opencontainers.image.licenses="MIT" \
   --label org.opencontainers.image.source="https://github.com/johnaponte/docker_r_analysis.git" \
   --label org.opencontainers.image.documentation="https://github.com/johnaponte/docker_r_analysis/blob/main/README.md" \
