@@ -1,2 +1,6 @@
 .DS_Store
 docker_r_analysis.code-workspace
+
+# INLA tarballs fetched by scripts/fetch_inla.sh (large)
+.cache/inla/*
+!.cache/inla/.gitkeep

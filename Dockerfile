@@ -111,7 +111,10 @@ RUN bash /tmp/install_air.sh && rm /tmp/install_air.sh
 
 # INLA R package + native binary (compiled from source on arm64, pre-built on amd64)
 COPY scripts/install_inla.sh /tmp/install_inla.sh
-RUN bash /tmp/install_inla.sh && rm /tmp/install_inla.sh
+# The cached INLA tarball (scripts/fetch_inla.sh) is bind-mounted, so it never
+# ends up in an image layer.
+RUN --mount=type=bind,source=.cache/inla,target=/tmp/inla-cache \
+    bash /tmp/install_inla.sh && rm /tmp/install_inla.sh
 
 # Copy rstudio-server config file
 COPY config/rserver.conf /etc/rstudio/rserver.conf

@@ -16,10 +16,23 @@ INLA_REPO="https://inla.r-inla-download.org/R/testing"
 # On amd64 this includes a working pre-built binary.
 # On arm64 the R package installs fine but the bundled binary is x86-only,
 # so we replace it with a natively compiled one below.
-Rscript - <<REOF
+# If scripts/fetch_inla.sh cached the tarball (bind-mounted at /tmp/inla-cache),
+# install from it; otherwise fall back to downloading it here.
+CACHED="/tmp/inla-cache/INLA_${INLA_VERSION}.tar.gz"
+if [ -f "$CACHED" ]; then
+    # No repo_add here: pak would refresh that repo's index on every install,
+    # and when the server blocks automated clients (HTML instead of PACKAGES)
+    # that refresh fails and breaks dependency resolution. INLA's dependencies
+    # (fmesher, Matrix, ...) all come from CRAN.
+    Rscript - <<REOF
+pak::pkg_install("local::${CACHED}", ask = FALSE)
+REOF
+else
+    Rscript - <<REOF
 pak::repo_add(INLA = "${INLA_REPO}")
 pak::pkg_install("url::${INLA_REPO}/src/contrib/INLA_${INLA_VERSION}.tar.gz", ask = FALSE)
 REOF
+fi
 
 if [ "$ARCH" != "aarch64" ]; then
     echo "INLA ${INLA_VERSION} installed from repo (${ARCH})"

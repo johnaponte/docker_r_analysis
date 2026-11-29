@@ -142,6 +142,10 @@ else
   echo "Latest tag: ${LATEST_TAG} → new tag: ${NEW_TAG}"
 fi
 
+# Fetch INLA beforehand: the download server intermittently blocks downloads
+# made inside `docker build`, so the Dockerfile installs from this cached copy.
+"$(dirname "$0")/scripts/fetch_inla.sh" "${INLA_VERSION}"
+
 CREATED_DATE=$(date -u +'%Y-%m-%dT%H:%M:%SZ')
 
 # Ensure a multiarch builder is configured
