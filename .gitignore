@@ -4,3 +4,6 @@ docker_r_analysis.code-workspace
 # INLA tarballs fetched by scripts/fetch_inla.sh (large)
 .cache/inla/*
 !.cache/inla/.gitkeep
+
+# Claude Code config, rules and notes: personal workflow, kept out of git (backed up by Time Machine)
+.claude/
